@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+# Saved Wallet pages hold real transactions. Keep them out of the repository.
+*.html
+!test/fixtures/*.html
+/samples/

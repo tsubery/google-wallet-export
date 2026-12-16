@@ -1,0 +1,47 @@
+# google-wallet-export
+
+> Userscript (Tampermonkey, Violentmonkey) that reads the Plaid-linked card transactions Google Wallet shows at https://wallet.google.com/wallet/plaid/transactions and exports them as JSON records: on demand as a browser download, and, once the user connects one, continuously as one document per transaction in finance/expenses/google-wallet in their Homefolder (https://homefolder.ai/llms.txt). Homefolder is optional; without it the script only reads the page and makes no network requests. ES modules in src/ are bundled by esbuild into dist/google-wallet-export.user.js, which is committed. Tests use node:test, jsdom and an in-memory Homefolder.
+
+## Code map
+
+- [src/main.js](src/main.js): entry point. Connects with `Homefolder.connectInstalled` (from the @require'd homefolder-v1.js) and starts the app on wallet.google.com. On the Homefolder setup page the client handles pairing and the script does nothing else.
+- [src/config.js](src/config.js): folder, download filename prefix, permissions, setup URL, finalize delay, auto-expand limits, debounce.
+- [src/app.js](src/app.js): `createApp`. Watches the page with a MutationObserver, debounces, runs one task at a time through `exclusive` (sync requests made meanwhile fold into one follow-up; downloads wait their turn), drives the badge (`show` sets the chip, `refresh` rebuilds the panel from `statusView`) and menu commands. Without Homefolder (`needsSetup`, also entered when the token is missing or rejected) a run only scrapes the page for the panel, with `result: null`, and clicks nothing. A sync: read folder → click "View more" until the page reaches the newest stored day → scrape → plan → write. A download (`download({fullHistory})`): optionally click "View more" until Wallet has nothing older → scrape → `exportFile` → `saveFile`. It tracks the current stage; any error, unreadable row, sanity warning or failed write becomes `problem`, which turns the badge amber or red, appears in the panel with Copy diagnostic report as its primary button, and prints the report once per distinct problem. A list that stays empty for `emptyPageTimeoutMs` is reported too.
+- [src/export.js](src/export.js): `exportFile` (validated records, oldest first, as indented JSON named `<prefix>.<from>_<to>.json`, like the other *-export tools) and `saveFile` (blob URL plus a temporarily attached `<a download>`).
+- [src/dom.js](src/dom.js): parses `[data-id="transaction-item"]` rows from the details link's aria-label, never from minified class names. Bad rows go to `failures`; the rest still parse.
+- [src/embedded.js](src/embedded.js): extracts `AF_initDataCallback` data from inline scripts without evaluating them, and decodes the positional transaction records (field map in the header comment). Present only on full page loads.
+- [src/record.js](src/record.js): `buildRecord` merges a row with its inline record, dropping the inline one if amount, merchant, status or card disagree. `canonicalRecord` fixes key order; `sameRecord` compares ignoring key order.
+- [src/plan.js](src/plan.js): pure planning. `planSync` returns create / update / remove / finalize / unchanged actions; filenames are `<date>.<id>.json`.
+- [src/sync.js](src/sync.js): `readFolder` (lists, reads provisional records) and `writeRecords` (executes the plan; on `revision_conflict` or `final` rereads and re-plans that one document once).
+- [src/page.js](src/page.js): `scrapePage` (records plus coverage), `expandHistory` (clicks View more and waits for rows), `isTransactionsList`.
+- [src/money.js](src/money.js), [src/dates.js](src/dates.js), [src/categories.js](src/categories.js): display amount and Google money parsing to decimal strings, display dates with year inference, category from icon URL.
+- [src/badge.js](src/badge.js): status chip and the panel it opens, in a closed shadow root, built node by node with a constructed stylesheet (Wallet enforces Trusted Types and may block inline styles). It renders a view and reports button presses through `onAction(id)`; `press(id)` and `state.panelText` let tests drive and read it.
+- [src/status.js](src/status.js): `statusView`, pure: turns the last sync, the current problem and session counts into the panel's sections, tiles, notes, problem lines, actions and footer.
+- [src/stats.js](src/stats.js): `summarizeRecords` (statuses, date range, cards, per-currency spent / pending / refunds in BigInt nanos), `formatMoney`, `formatDay`. Totals and card names are for the panel only; `buildReport` leaves them out.
+- [src/log.js](src/log.js): `createLogger` prints at the configured level and keeps a trail of the last 300 entries at every level for the report. `withTag(null)` is passed to the Homefolder client as its `logger`, so its `[homefolder]` entries land in the same trail.
+- [src/redact.js](src/redact.js): `redactText` (words outside a structural allowlist → x's, digits → 9, unusual spaces spelled out), `shapeOf` (type layout of positional data), `rowSkeleton` (redacted markup of a row).
+- [src/diagnostics.js](src/diagnostics.js): `pageFingerprint` (selector counts, inline blocks, a sample row), `describeProblem`, `formatReport` (the dashed, pasteable block).
+- [scripts/build.js](scripts/build.js): userscript metadata block and esbuild bundle; `--check` fails if dist/ is stale.
+- [schema/transaction.schema.json](schema/transaction.schema.json): JSON Schema of a record, downloaded or stored.
+- [test/helpers/wallet-page.js](test/helpers/wallet-page.js): builds Wallet-shaped pages from synthetic transactions, including "View more" behaviour. [test/helpers/fake-homefolder.js](test/helpers/fake-homefolder.js): in-memory client with revisions, final documents and real error codes.
+- [test/userscript.test.js](test/userscript.test.js): runs the built bundle in jsdom with stubbed `Homefolder` and `GM`.
+
+## Invariants and conventions
+
+- Money is a decimal string from end to end. Never parse amounts into floats.
+- A record's content never includes anything that changes between syncs (no sync timestamps), so an unchanged transaction produces no write.
+- Fields only the inline data provides are kept from the stored record when a later scrape lacks them.
+- A provisional record is marked `removed` only if `coverage` is set: the page is the transaction list, every row parsed, and the record's date is after the oldest date shown. Removed records stay provisional.
+- Only `posted` records become final, `finalizeAfterDays` after their date. Final is irreversible.
+- Every assumption about Wallet's page and Homefolder's answers is an `assert` whose message names the expectation and whose details say what was found instead. Failures are reported per row or per record, never swallowed.
+- Nothing user-identifying goes into logs, assertion details or reports: ids, dates, statuses, counts, `redactText` output and `shapeOf` layouts only. Never log a merchant, amount or description.
+- No HTML strings in src/ (Trusted Types): ESLint enforces it, and test/userscript.test.js makes the sinks throw.
+- The inline data is a page-load snapshot. Only the first sync after load treats disagreement with it as a warning; later ones log it as a note.
+- Real Wallet pages contain personal financial data. Never commit one; fixtures are synthetic. `WALLET_SAMPLE=<path> node --test test/sample.test.js` checks a locally saved page.
+- A download and a Homefolder document hold the same record (`canonicalRecord`), and both pass `assertValidRecord` first. `removed` exists only in Homefolder.
+- Nothing is downloaded without the user asking; the script never clicks "View more" on its own unless syncing to Homefolder.
+- dist/ is generated: edit src/, run `npm run build`, commit both. Bump the version in package.json for each release.
+
+## Commands
+
+- `npm test`, `npm run lint`, `npm run build`, `npm run check` (lint, test, and dist freshness).

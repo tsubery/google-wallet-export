@@ -1,0 +1,25 @@
+{
+  "name": "google-wallet-export",
+  "version": "2.0.0",
+  "description": "Userscript that exports Google Wallet card transactions as JSON, or syncs them into a Homefolder.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "lint": "eslint . --max-warnings=0",
+    "test": "node --test \"test/**/*.test.js\"",
+    "check": "npm run lint && npm test && node scripts/build.js --check"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "jsdom": "31.3.0"
+  }
+}
