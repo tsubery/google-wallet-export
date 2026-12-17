@@ -97,7 +97,7 @@ describe("the built userscript", () => {
       scriptId: "google-wallet",
       options: {
         scriptName: "Google Wallet export",
-        permissions: [{ folder: FOLDER, scope: "exact", operations: ["list", "read", "create", "update"] }],
+        permissions: [{ folder: FOLDER, scope: "exact", operations: ["list", "read", "create", "modify"] }],
         log_level: "debug",
         logger: {},
       },

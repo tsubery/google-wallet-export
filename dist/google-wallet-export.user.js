@@ -1169,7 +1169,7 @@
         break;
       case "update":
       case "remove":
-        result = await hf.update_document({
+        result = await hf.replace_document({
           folder,
           filename: action.filename,
           expected_revision: action.revision,
@@ -1581,7 +1581,7 @@ ${buildReport()}`);
     logLevel: "debug"
   });
   var PERMISSIONS = Object.freeze([
-    { folder: CONFIG.folder, scope: "exact", operations: ["list", "read", "create", "update"] }
+    { folder: CONFIG.folder, scope: "exact", operations: ["list", "read", "create", "modify"] }
   ]);
   var SETUP_URL = `${CONFIG.homefolderOrigin}/connect/${CONFIG.scriptId}`;
 

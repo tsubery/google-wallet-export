@@ -26,8 +26,9 @@ Both at once works too.
   marked `removed` if they disappear, and made immutable a week after they post. When you
   haven't opened Wallet for a while, it clicks *View more transactions* until it reaches what it
   saved last time.
-- **Least privilege** (Homefolder). Its token can list, read, create and update one folder:
-  `finance/expenses/google-wallet`. It cannot delete anything or see your other data.
+- **One folder** (Homefolder). The token requests `list`, `read`, `create` and `modify` only on
+  `finance/expenses/google-wallet`. Modify allows replacing, finalizing or deleting provisional
+  records. The script marks missing transactions as removed and keeps their files.
 - **Fails loudly, with a clue.** It checks its assumptions about Wallet's page and Homefolder's
   answers on every run. If something changes, it saves nothing wrong and gives you a redacted
   diagnostic report to paste into an issue. See [Troubleshooting](#troubleshooting).
@@ -119,7 +120,7 @@ named `<date>.<id>.json` in `finance/expenses/google-wallet`:
 
 [`schema/transaction.schema.json`](schema/transaction.schema.json) describes every field. To have
 Homefolder reject anything else, set it as the folder's schema with a token that has
-`manage_folder`. The names also match the filename pattern `{date:YYYY-MM-DD}.{id}.json`, which
+`manage`. The names also match the filename pattern `{date:YYYY-MM-DD}.{id}.json`, which
 lets readers ask Homefolder for a date range.
 
 ### Lifecycle in Homefolder

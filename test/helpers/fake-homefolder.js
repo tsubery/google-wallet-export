@@ -57,9 +57,9 @@ export class FakeHomefolder {
     return { status: "created", filename, revision: this.files.get(filename).revision };
   }
 
-  async update_document({ folder, filename, expected_revision, content, final = false }) {
-    this.record("update_document", { folder, filename, expected_revision, final });
-    await this.beforeWrite?.("update_document", filename);
+  async replace_document({ folder, filename, expected_revision, content, final = false }) {
+    this.record("replace_document", { folder, filename, expected_revision, final });
+    await this.beforeWrite?.("replace_document", filename);
     const file = this.existing(folder, filename);
     if (file.final) throw new HomefolderError("final");
     if (file.revision !== expected_revision) throw new HomefolderError("revision_conflict");

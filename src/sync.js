@@ -104,7 +104,7 @@ async function execute(hf, folder, action, log) {
       break;
     case "update":
     case "remove":
-      result = await hf.update_document({
+      result = await hf.replace_document({
         folder, filename: action.filename, expected_revision: action.revision, content: action.content, ...final,
       });
       break;

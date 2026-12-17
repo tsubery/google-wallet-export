@@ -27,7 +27,7 @@ export const CONFIG = Object.freeze({
 });
 
 export const PERMISSIONS = Object.freeze([
-  { folder: CONFIG.folder, scope: "exact", operations: ["list", "read", "create", "update"] },
+  { folder: CONFIG.folder, scope: "exact", operations: ["list", "read", "create", "modify"] },
 ]);
 
 export const SETUP_URL = `${CONFIG.homefolderOrigin}/connect/${CONFIG.scriptId}`;
